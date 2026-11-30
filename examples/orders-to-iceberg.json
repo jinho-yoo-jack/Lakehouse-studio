@@ -1,0 +1,13 @@
+{
+  "id":"orders-to-iceberg","name":"주문 데이터 → Iceberg","description":"설정 예시입니다. 원천 RDB, Ceph, Lakekeeper, Trino 연결과 환경변수 참조를 설정한 뒤 실행하세요. 자동 연결이나 모의 성공을 제공하지 않습니다.","revision":0,
+  "settings":{"sparkConnectionId":"spark-local","catalogConnectionId":"catalog-example"},
+  "nodes":[
+    {"id":"manual","kind":"manual_trigger","label":"수동 실행","position":{"x":60,"y":180},"config":{}},
+    {"id":"orders","kind":"jdbc_source","label":"PostgreSQL 주문","position":{"x":300,"y":180},"config":{"connectionId":"postgres-example","table":"public.orders","partitionColumn":"id","lowerBound":1,"upperBound":1000000,"numPartitions":4}},
+    {"id":"filter","kind":"filter","label":"유효 주문 필터","position":{"x":540,"y":180},"config":{"column":"amount","operator":"gte","value":0}},
+    {"id":"fields","kind":"select","label":"분석 컬럼 선택","position":{"x":780,"y":180},"config":{"columns":[{"source":"id","alias":"id"},{"source":"customer_id","alias":"customer_id"},{"source":"amount","alias":"amount"}]}},
+    {"id":"iceberg","kind":"iceberg_sink","label":"Iceberg 저장","position":{"x":1020,"y":180},"config":{"table":"lake.analytics.orders","mode":"create","keys":["id"]}},
+    {"id":"verify","kind":"trino_check","label":"Trino 적재 검증","position":{"x":1260,"y":180},"config":{"connectionId":"trino-example","table":"lake.analytics.orders","minRows":1}}
+  ],
+  "edges":[{"id":"e1","source":"manual","target":"orders"},{"id":"e2","source":"orders","target":"filter"},{"id":"e3","source":"filter","target":"fields"},{"id":"e4","source":"fields","target":"iceberg"},{"id":"e5","source":"iceberg","target":"verify"}]
+}

@@ -1,0 +1,21 @@
+/target/
+/web/node_modules/
+/web/dist/
+/web/test-results/
+/web/playwright-report/
+/.state/
+/.local/
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+.DS_Store
+
+# Local execution evidence and agent handoff notes are not publication assets.
+/docs/evidence/
+/docs/IMPLEMENTATION_STATUS.md
+/docs/REQUIREMENT_COVERAGE.md
+__pycache__/
+*.pyc

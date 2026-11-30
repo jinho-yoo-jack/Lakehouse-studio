@@ -1,0 +1,110 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lakehouse-studio
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: studio-state
+  namespace: lakehouse-studio
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lakehouse-studio
+  namespace: lakehouse-studio
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: lakehouse-studio
+  template:
+    metadata:
+      labels:
+        app: lakehouse-studio
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: studio
+          image: lakehouse-studio:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8787
+          env:
+            - name: LAKEHOUSE_BIND
+              value: "0.0.0.0:8787"
+            - name: LAKEHOUSE_DATA_DIR
+              value: /data
+            - name: LAKEHOUSE_WEB_DIR
+              value: /app/web/dist
+            - name: LAKEHOUSE_SEED
+              value: "false"
+          envFrom:
+            - secretRef:
+                name: lakehouse-studio-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: state
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: studio-state
+        - name: tmp
+          emptyDir:
+            sizeLimit: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lakehouse-studio
+  namespace: lakehouse-studio
+spec:
+  type: ClusterIP
+  selector:
+    app: lakehouse-studio
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

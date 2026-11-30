@@ -1,0 +1,12 @@
+{
+  "id":"spark-preview","name":"Spark 샘플 · 필터와 집계","description":"Spark가 생성한 샘플 범위를 실제로 필터·집계합니다. RDB 연결 없이 Spark Connect 실행을 확인하는 예제입니다.","revision":0,
+  "settings":{"sparkConnectionId":"spark-local","catalogConnectionId":null},
+  "nodes":[
+    {"id":"manual","kind":"manual_trigger","label":"수동 실행","position":{"x":60,"y":170},"config":{}},
+    {"id":"range","kind":"sample_source","label":"Spark 샘플 범위","position":{"x":300,"y":170},"config":{"start":0,"end":1000,"partitions":4}},
+    {"id":"filter","kind":"filter","label":"ID 범위 필터","position":{"x":540,"y":170},"config":{"column":"id","operator":"gte","value":500}},
+    {"id":"aggregate","kind":"aggregate","label":"건수·합계 집계","position":{"x":780,"y":170},"config":{"groupBy":[],"aggregations":[{"column":"*","function":"count","alias":"record_count"},{"column":"id","function":"sum","alias":"id_sum"}]}},
+    {"id":"preview","kind":"preview","label":"실제 결과 미리보기","position":{"x":1020,"y":170},"config":{"limit":20}}
+  ],
+  "edges":[{"id":"e1","source":"manual","target":"range"},{"id":"e2","source":"range","target":"filter"},{"id":"e3","source":"filter","target":"aggregate"},{"id":"e4","source":"aggregate","target":"preview"}]
+}

@@ -1,0 +1,50 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import App from './App';
+import { fixtureWorkflow as wf } from './test/fixtures';
+afterEach(() => vi.unstubAllGlobals());
+it('renders the workspace while offline, offers retry, and invents no runs', async () => {
+  const fetcher = vi.fn().mockRejectedValue(new TypeError('offline')); vi.stubGlobal('fetch', fetcher);
+  render(<App />);
+  expect(screen.getByText('Lakehouse')).toBeInTheDocument();
+  expect(await screen.findByRole('alert')).toHaveTextContent('API');
+  expect(screen.queryByText('성공')).not.toBeInTheDocument();
+  const count = fetcher.mock.calls.length;
+  fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
+  await waitFor(() => expect(fetcher.mock.calls.length).toBeGreaterThan(count));
+});
+
+it('uses mobile step editing to add, connect, move, save, and run only the saved graph', async () => {
+  vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  const fetcher = vi.fn(async (url: string, options?: RequestInit) => {
+    if (url === '/api/workflows') return new Response(JSON.stringify([wf]));
+    if (url === '/api/connections') return new Response(JSON.stringify([{ id: 'spark', name: '로컬 Spark', kind: 'spark', endpoint: 'sc://localhost:15002', config: {}, secretRefs: {} }]));
+    if (url === '/api/node-types') return new Response(JSON.stringify([{ kind: 'sample_source', title: '샘플 범위', description: 'Spark', category: 'source' }, { kind: 'preview', title: '결과 조회', description: '실제 조회', category: 'sink' }]));
+    if (url === '/api/runs?workflowId=wf') return new Response('[]');
+    if (url === '/api/workflows/wf' && options?.method === 'PUT') return new Response(JSON.stringify({ ...JSON.parse(options.body as string), revision: 4 }));
+    if (url === '/api/compile') return new Response(JSON.stringify({ workflowId: 'wf', revision: 4, sparkConnectionId: 'spark', requiresWrite: false, steps: [], sql: [], warnings: [] }));
+    if (url === '/api/runs') return new Response(JSON.stringify({ id: 'run', workflowId: 'wf', workflowName: wf.name, revision: 4, status: 'failed', createdAt: '2026-01-01T00:00:00Z', events: [], error: 'Spark unavailable' }));
+    throw new Error(`unexpected ${url}`);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  render(<App />);
+  await screen.findByRole('list', { name: '워크플로 단계 목록' });
+  fireEvent.click(screen.getByRole('button', { name: '샘플 범위 추가' }));
+  fireEvent.change(screen.getByLabelText('입력 노드'), { target: { value: 'start' } });
+  fireEvent.change(screen.getByLabelText('X 위치'), { target: { value: '300' } });
+  expect(screen.getByRole('button', { name: '실행' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: '결과 조회 추가' }));
+  const sourceOption = screen.getByRole('option', { name: 'Spark 샘플 범위' }) as HTMLOptionElement;
+  fireEvent.change(screen.getByLabelText('입력 노드'), { target: { value: sourceOption.value } });
+  fireEvent.click(screen.getByRole('button', { name: '저장' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: '실행' })).toBeEnabled());
+  const saved = JSON.parse(fetcher.mock.calls.find(([url, options]) => url === '/api/workflows/wf' && options?.method === 'PUT')![1]!.body as string);
+  expect(saved.revision).toBe(3);
+  expect(saved.nodes).toHaveLength(3);
+  expect(saved.edges).toHaveLength(2);
+  expect(saved.nodes[1].position.x).toBe(300);
+  fireEvent.click(screen.getByRole('button', { name: '실행' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Spark unavailable');
+  const submitted = JSON.parse(fetcher.mock.calls.find(([url]) => url === '/api/runs')![1]!.body as string);
+  expect(submitted).toMatchObject({ workflowId: 'wf', revision: 4, confirmWrites: false });
+});

@@ -1,0 +1,7 @@
+[
+  {"id":"spark-local","name":"로컬 Spark Connect","kind":"spark","endpoint":"sc://127.0.0.1:15002","config":{"spark.sql.shuffle.partitions":"4"},"secretRefs":{}},
+  {"id":"postgres-example","name":"PostgreSQL · 연결 설정 필요","kind":"postgres","endpoint":"jdbc:postgresql://127.0.0.1:5432/warehouse","config":{"user":"reader","driver":"org.postgresql.Driver"},"secretRefs":{"password":"LH_SECRET_PG_PASSWORD"}},
+  {"id":"ceph-example","name":"Ceph RGW · 연결 설정 필요","kind":"s3","endpoint":"http://127.0.0.1:8000","config":{"region":"us-east-1","pathStyleAccess":"true"},"secretRefs":{"accessKeyId":"LH_SECRET_S3_ACCESS_KEY","secretAccessKey":"LH_SECRET_S3_SECRET_KEY"}},
+  {"id":"catalog-example","name":"Lakekeeper · 연결 설정 필요","kind":"iceberg_rest","endpoint":"http://127.0.0.1:8181/catalog","config":{"catalogName":"lake","warehouse":"lakehouse","storageConnectionId":"ceph-example"},"secretRefs":{}},
+  {"id":"trino-example","name":"Trino · 연결 설정 필요","kind":"trino","endpoint":"http://127.0.0.1:8080","config":{"user":"lakehouse","catalog":"lake","schema":"analytics"},"secretRefs":{}}
+]

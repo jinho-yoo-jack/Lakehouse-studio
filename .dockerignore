@@ -1,0 +1,14 @@
+.git
+.state
+.local
+target
+web/node_modules
+web/dist
+web/test-results
+web/playwright-report
+docs/evidence
+.env
+.env.*
+*.db
+*.db-wal
+*.db-shm
